@@ -1,0 +1,15 @@
+# Python
+backend/venv/
+backend/__pycache__/
+backend/data_pipeline/cache/
+*.pyc
+
+# Node
+frontend/node_modules/
+frontend/.next/
+
+# Environment
+.env
+
+# Database
+*.sql.bak

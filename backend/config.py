@@ -1,0 +1,1 @@
+DATABASE_URL = "postgresql://postgres:Jash2007@localhost:5432/racing_analytics"
