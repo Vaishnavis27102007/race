@@ -46,7 +46,7 @@ export default function RaceChat({ raceContext }: { raceContext: string }) {
               ${raceContext}
               
               Answer questions about this race concisely and technically. 
-              Use real F1 engineering terminology. Keep answers under 150 words.
+              Use real F1 engineering terminology. Keep answers under  150 words.
               Focus on data-driven insights.`,
                         },
                         ...messages,
