@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from api.races import router as races_router
+from api.analysis import router as analysis_router
 
 app = FastAPI(title="PitWall API")
 
@@ -13,6 +14,7 @@ app.add_middleware(
 )
 
 app.include_router(races_router, prefix="/api")
+app.include_router(analysis_router, prefix="/api")
 
 @app.get("/")
 def root():

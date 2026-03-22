@@ -8,6 +8,7 @@ import F1Loader from '@/components/f1loader'
 import RaceChat from '@/components/RaceChat'
 import CircuitMap from '@/components/CircuitMap'
 
+
 const TEAM_COLORS: Record<string, string> = {
     VER: '#f7163f', PER: '#f7163f',
     HAM: '#27F4D2', RUS: '#27F4D2',
@@ -32,6 +33,7 @@ const COMPOUND_COLORS: Record<string, { bg: string; text: string }> = {
 const TABS = ['Overview', 'Lap Times', 'Strategy', 'Replay', 'AI Chat']
 
 export default function RacePage() {
+    const [analysis, setAnalysis] = useState<any>(null)
     const params = useParams()
     const [laps, setLaps] = useState<any[]>([])
     const [drivers, setDrivers] = useState<any[]>([])
@@ -45,7 +47,9 @@ export default function RacePage() {
         Promise.all([
             fetch(`http://127.0.0.1:8000/api/races/${id}/laps`).then(r => r.json()),
             fetch(`http://127.0.0.1:8000/api/races/${id}/drivers`).then(r => r.json()),
-        ]).then(([lapsData, driversData]) => {
+            fetch(`http://127.0.0.1:8000/api/analysis/race/${id}`).then(r => r.json()),
+        ]).then(([lapsData, driversData, analysisData]) => {
+            setAnalysis(analysisData)
             setLaps(lapsData)
             setDrivers(driversData)
             const lapMap: Record<number, any> = {}
@@ -185,34 +189,28 @@ export default function RacePage() {
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: 0.2 }}
                 >
-
-                    {/* OVERVIEW TAB */}
                     {activeTab === 'Overview' && (
                         <div style={{ padding: '24px 32px' }}>
+                            {/* Race Intelligence */}
                             <div style={{ fontSize: '10px', color: '#E24B4A', letterSpacing: '2px', marginBottom: '12px' }}>RACE INTELLIGENCE</div>
                             <div style={{ background: '#0f0505', border: '0.5px solid #2a0a0a', borderLeft: '2px solid #E24B4A', padding: '16px 20px', borderRadius: '0 6px 6px 0', marginBottom: '20px' }}>
                                 <div style={{ fontSize: '13px', color: '#aaa', lineHeight: '1.8' }}>
-                                    Verstappen dominated from pole, leveraging Red Bull's
-                                    <span style={{ color: '#fff' }}> superior Sector 2 pace </span>
-                                    through the high-speed corners. A textbook
-                                    <span style={{ color: '#fff' }}> undercut on Lap 21 </span>
-                                    sealed the race, with tire degradation
-                                    <span style={{ color: '#fff' }}> 22% lower </span>
-                                    than the field average.
+                                    {analysis?.winner} dominated with a
+                                    <span style={{ color: '#fff' }}> +{analysis?.pace_advantage_s}s/lap pace advantage </span>
+                                    over the field average. Fastest in
+                                    <span style={{ color: '#fff' }}> {Object.entries(analysis?.sector_winners || {}).filter(([, v]: any) => v.driver === analysis?.winner).map(([s]) => s).join(', ')} </span>
+                                    with
+                                    <span style={{ color: '#fff' }}> {analysis?.deg_advantage_pct}% lower tire degradation </span>
+                                    than the field.
                                 </div>
                             </div>
 
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', marginBottom: '24px' }}>
-                                {[
-                                    { label: 'CAR PACE', value: '+0.42s', sub: 'per lap vs field' },
-                                    { label: 'TIRE LIFE', value: '-22%', sub: 'less degradation' },
-                                    { label: 'STRATEGY GAIN', value: '+2.6s', sub: 'undercut lap 21' },
-                                    { label: 'CONSISTENCY', value: '96', sub: 'driver score' },
-                                ].map((card, i) => (
+                                {analysis?.key_factors?.map((factor: any, i: number) => (
                                     <div key={i} style={{ background: '#111', border: '0.5px solid #1e1e1e', borderRadius: '6px', padding: '14px' }}>
-                                        <div style={{ fontSize: '10px', color: '#555', letterSpacing: '1px' }}>{card.label}</div>
-                                        <div style={{ fontSize: '22px', fontWeight: 500, color: '#E24B4A', margin: '6px 0 4px' }}>{card.value}</div>
-                                        <div style={{ fontSize: '11px', color: '#444' }}>{card.sub}</div>
+                                        <div style={{ fontSize: '10px', color: '#555', letterSpacing: '1px' }}>{factor.factor.toUpperCase()}</div>
+                                        <div style={{ fontSize: '22px', fontWeight: 500, color: '#E24B4A', margin: '6px 0 4px' }}>{factor.value}</div>
+                                        <div style={{ fontSize: '11px', color: '#444' }}>{factor.detail}</div>
                                     </div>
                                 ))}
                             </div>
@@ -238,7 +236,6 @@ export default function RacePage() {
                             </div>
                         </div>
                     )}
-
                     {/* LAP TIMES TAB */}
                     {activeTab === 'Lap Times' && (
                         <div style={{ padding: '24px 32px' }}>
@@ -360,6 +357,6 @@ export default function RacePage() {
                 </motion.div>
             </AnimatePresence>
 
-        </div>
+        </div >
     )
 }
