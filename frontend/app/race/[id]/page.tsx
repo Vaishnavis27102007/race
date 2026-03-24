@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
+import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import F1Loader from '@/components/f1loader'
@@ -38,30 +39,61 @@ export default function RacePage() {
     const [laps, setLaps] = useState<any[]>([])
     const [drivers, setDrivers] = useState<any[]>([])
     const [loading, setLoading] = useState(true)
+    const [loadError, setLoadError] = useState<string | null>(null)
     const [activeTab, setActiveTab] = useState('Overview')
     const [selectedDrivers, setSelectedDrivers] = useState<string[]>(['VER', 'HAM', 'LEC', 'NOR', 'SAI'])
     const [chartData, setChartData] = useState<any[]>([])
 
     useEffect(() => {
         const id = params.id
-        Promise.all([
-            fetch(`http://127.0.0.1:8000/api/races/${id}/laps`).then(r => r.json()),
-            fetch(`http://127.0.0.1:8000/api/races/${id}/drivers`).then(r => r.json()),
-            fetch(`http://127.0.0.1:8000/api/analysis/race/${id}`).then(r => r.json()),
-        ]).then(([lapsData, driversData, analysisData]) => {
-            setAnalysis(analysisData)
-            setLaps(lapsData)
-            setDrivers(driversData)
-            const lapMap: Record<number, any> = {}
-            lapsData.forEach((lap: any) => {
-                if (!lapMap[lap.lap_number]) lapMap[lap.lap_number] = { lap: lap.lap_number }
-                if (lap.lap_time_ms) {
-                    lapMap[lap.lap_number][lap.abbreviation] = parseFloat((lap.lap_time_ms / 1000).toFixed(3))
+        const controller = new AbortController()
+        const timeoutId = window.setTimeout(() => controller.abort(), 12000)
+
+        async function loadRace() {
+            setLoading(true)
+            setLoadError(null)
+            try {
+                const [lapsRes, driversRes, analysisRes] = await Promise.all([
+                    fetch(`http://127.0.0.1:8000/api/races/${id}/laps`, { signal: controller.signal }),
+                    fetch(`http://127.0.0.1:8000/api/races/${id}/drivers`, { signal: controller.signal }),
+                    fetch(`http://127.0.0.1:8000/api/analysis/race/${id}`, { signal: controller.signal }),
+                ])
+
+                if (!lapsRes.ok || !driversRes.ok || !analysisRes.ok) {
+                    throw new Error('Failed to load race data from API')
                 }
-            })
-            setChartData(Object.values(lapMap).sort((a: any, b: any) => a.lap - b.lap))
-            setLoading(false)
-        })
+
+                const [lapsData, driversData, analysisData] = await Promise.all([
+                    lapsRes.json(),
+                    driversRes.json(),
+                    analysisRes.json(),
+                ])
+
+                setAnalysis(analysisData)
+                setLaps(lapsData)
+                setDrivers(driversData)
+                const lapMap: Record<number, any> = {}
+                lapsData.forEach((lap: any) => {
+                    if (!lapMap[lap.lap_number]) lapMap[lap.lap_number] = { lap: lap.lap_number }
+                    if (lap.lap_time_ms) {
+                        lapMap[lap.lap_number][lap.abbreviation] = parseFloat((lap.lap_time_ms / 1000).toFixed(3))
+                    }
+                })
+                setChartData(Object.values(lapMap).sort((a: any, b: any) => a.lap - b.lap))
+            } catch (error) {
+                setLoadError(error instanceof Error ? error.message : 'Unable to load race data')
+            } finally {
+                window.clearTimeout(timeoutId)
+                setLoading(false)
+            }
+        }
+
+        loadRace()
+
+        return () => {
+            window.clearTimeout(timeoutId)
+            controller.abort()
+        }
     }, [params.id])
 
     const toggleDriver = (abbr: string) => {
@@ -95,6 +127,25 @@ export default function RacePage() {
     }
 
     if (loading) return <F1Loader text="LOADING RACE DATA" />
+    if (loadError) {
+        return (
+            <div style={{ background: '#080808', minHeight: '100vh', color: '#fff', fontFamily: 'sans-serif', padding: '40px' }}>
+                <div style={{ maxWidth: '720px', margin: '80px auto', background: '#0f0505', border: '0.5px solid #3a1515', borderRadius: '10px', padding: '20px' }}>
+                    <div style={{ color: '#E24B4A', fontSize: '12px', letterSpacing: '2px', marginBottom: '10px' }}>LOAD ERROR</div>
+                    <div style={{ color: '#ddd', fontSize: '14px', marginBottom: '12px' }}>
+                        Could not fetch race data. Check backend server and refresh.
+                    </div>
+                    <div style={{ color: '#ffb0b0', fontSize: '12px', fontFamily: 'monospace', marginBottom: '16px' }}>{loadError}</div>
+                    <button
+                        onClick={() => window.location.reload()}
+                        style={{ background: '#E24B4A', border: 'none', color: '#fff', padding: '10px 14px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px' }}
+                    >
+                        Retry
+                    </button>
+                </div>
+            </div>
+        )
+    }
 
     const totalLaps = Math.max(...laps.map(l => l.lap_number))
     const s1 = getSectorBest('sector1_ms')
@@ -122,6 +173,26 @@ export default function RacePage() {
                 </div>
                 <div style={{ fontSize: '28px', fontWeight: 500, marginBottom: '6px' }}>Bahrain Grand Prix</div>
                 <div style={{ fontSize: '13px', color: '#555', marginBottom: '20px' }}>2 March 2024 · Sakhir, Bahrain · {totalLaps} Laps</div>
+
+                <Link
+                    href={`/race/${params.id}/simulator`}
+                    style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        border: '0.5px solid #E24B4A',
+                        color: '#fff',
+                        textDecoration: 'none',
+                        padding: '8px 12px',
+                        borderRadius: '6px',
+                        fontSize: '11px',
+                        letterSpacing: '1px',
+                        marginBottom: '20px',
+                        background: 'rgba(226,75,74,0.12)',
+                    }}
+                >
+                    OPEN VIRTUAL PIT WALL
+                </Link>
 
                 {/* Winner + stats */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '32px' }}>
@@ -192,6 +263,7 @@ export default function RacePage() {
                     {activeTab === 'Overview' && (
                         <div style={{ padding: '24px 32px' }}>
                             {/* Race Intelligence */}
+
                             <div style={{ fontSize: '10px', color: '#E24B4A', letterSpacing: '2px', marginBottom: '12px' }}>RACE INTELLIGENCE</div>
                             <div style={{ background: '#0f0505', border: '0.5px solid #2a0a0a', borderLeft: '2px solid #E24B4A', padding: '16px 20px', borderRadius: '0 6px 6px 0', marginBottom: '20px' }}>
                                 <div style={{ fontSize: '13px', color: '#aaa', lineHeight: '1.8' }}>
